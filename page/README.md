@@ -95,13 +95,14 @@ details” for the target state, run metadata and build IDs.
 A set can have a section on the wire: prose whose figures open the analyser recordings they come
 from. Its text is `wire/<date>.html`, one `<section class="wire-view" data-view="...">` for each
 wire view it covers (`swd`, `jtag`, `cjtag-oscan1` and so on), shown with that view. A part names
-its recordings, `<tickwave-view id="v" data-recording="gcc-swd-reads">`, and cites annotations in
-them, `<tickwave-ref for="v" annotation="wire_swd/read/380567201">37.5 MHz</tickwave-ref>`. Pointing
-at, tapping or tabbing to a reference opens an inset of that stretch of wire; the recordings stay
-collapsed until opened. tickwave draws them: the page loads its elements and its sheet,
-`tickwave.css`, from tickwave's site at the version `build.py` pins, and the recordings from the
-`mculink-recordings` repository's site, at `<date>/<name>.tickwave` beside each recording's
-annotations.
+its recordings, `<tickwave-view id="v" data-recording="gcc-swd-reads">`, and cites what tickwave
+decodes in them, `<tickwave-ref for="v" annotation="swd/data/384679862">37.5 MHz</tickwave-ref>`: an
+item one of the recording's decoders finds, as `<analysis>/<kind>/<anchor>`, or an annotation its
+sidecar names, such as a session by the clock asked for, `session-50`. Pointing at, tapping or
+tabbing to a reference opens an inset of that stretch of wire; the recordings stay collapsed until
+opened. tickwave draws them: the page loads its elements and its sheet, `tickwave.css`, from
+tickwave's site at the version `build.py` pins, and the recordings from the `mculink-recordings`
+repository's site, at `<date>/<name>.tickwave`, each carrying its sidecar.
 
 The page holds the part it opens on, the last set's first view, outside its template, so a reader
 without scripts gets that wire section, with a link under each recording to download it. The bands
@@ -112,11 +113,12 @@ tickwave gives them. tickwave's sheet lays them out before its script loads, so 
 height. Once a recording's head is in, tickwave warns in the console where the page's text differs
 from the recording's.
 
-The build checks every reference against the annotations in a checkout of `mculink-recordings`,
+The build checks every reference against the sidecars in a checkout of `mculink-recordings`,
 beside this repository by default (`--recordings DIR`). It fails on a reference that names an
-annotation the recording does not have or a view outside its part, on a part for a view the set does
-not have, and on sidecar files that name different recordings. Checking the sidecars against the
-recordings themselves, `tickwave annotations check`, is the recordings repository's job. For a local
+annotation the sidecar does not have, an analysis it does not decode or a view outside its part, and
+on a part for a view the set does not have. `--check` also runs tickwave's command line on each
+recording cited (`--tickwave`, built at the version `build.py` pins), which fails on an item cited
+that the recording does not hold or a recording without a current decode record. For a local
 preview, `--recordings-url` and `--tickwave-url` point the page at local copies; `--check` refuses
 them.
 

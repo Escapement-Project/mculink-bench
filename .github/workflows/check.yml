@@ -13,20 +13,34 @@ permissions:
 jobs:
   python:
     runs-on: ubuntu-latest
+    env:
+      # tickwave's commit for the version page/build.py's TICKWAVE_URL loads, whose command line
+      # decodes what the page cites.
+      TICKWAVE_REV: c3e92129d9fac4aba82705f6adb5fca55a5d8f25
     steps:
       - uses: actions/checkout@v7
 
-      # The page cites the recordings' annotations and charts. Only those small files are checked
-      # out; the recordings themselves stay on that repository's own site.
+      # The page cites what tickwave decodes in the recordings, and their charts.
       - uses: actions/checkout@v7
         with:
           repository: Escapement-Project/mculink-recordings
           path: mculink-recordings
           sparse-checkout: |
+            /*/*.tickwave
             /*/*.annotations.toml
-            /*/*.jsonl
             /*/*.chart.json
           sparse-checkout-cone-mode: false
+
+      - name: Install tickwave's command line
+        run: |
+          # GitHub's runners have rustup; act's images do not.
+          if ! command -v cargo > /dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          cargo install --locked --git https://github.com/Escapement-Project/tickwave --rev "$TICKWAVE_REV" \
+            escapement-tickwave-cli
 
       - name: Install uv
         run: |
