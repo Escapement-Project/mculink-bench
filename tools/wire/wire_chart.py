@@ -9,10 +9,10 @@
 DIR is one date's folder of mculink-recordings, such as mculink-recordings/2026-11-04: the charts
 are written beside the recordings, so a point names its recording, sidecar and annotation by
 relative URLs. CHARTS below says which recordings make which series. A series' point at a clock is
-its session whose `asked` value is that clock, as `tickwave annotations check --json` resolves the
-sidecar; a clock no session of the series asked for is null. One chart per clock the sessions'
-values give: request, read data and write data, each against the clock asked for, log against
-log. --check compares the files with a fresh run instead of writing them.
+its session whose `asked` value is that clock, as `tickwave annotations check --decode --json`
+resolves the sidecar's aliases; a clock no session of the series asked for is null. One chart per
+clock the sessions' values give: request, read data and write data, each against the clock asked
+for, log against log. --check compares the files with a fresh run instead of writing them.
 """
 import argparse
 import json
@@ -58,9 +58,12 @@ QUANTITIES = (
 
 
 def resolved(tickwave: str, folder: Path, name: str) -> list[dict]:
-    r = subprocess.run([tickwave, "annotations", "check", "--json", str(folder / f"{name}.tickwave"),
-                        str(folder / f"{name}.annotations.toml")], capture_output=True, text=True)
-    if r.returncode:
+    r = subprocess.run([tickwave, "annotations", "check", str(folder / f"{name}.tickwave"),
+                        str(folder / f"{name}.annotations.toml"), "--decode", "--json"],
+                       capture_output=True, text=True)
+    # 3: the recording's decode record is missing or stale and that is the only problem; the check
+    # decoded the recording instead, so the aliases resolve to the same items.
+    if r.returncode not in (0, 3):
         raise SystemExit(f"{name}: tickwave annotations check failed:\n{r.stderr.strip()}")
     return json.loads(r.stdout)
 
