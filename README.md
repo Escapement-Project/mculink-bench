@@ -1,7 +1,8 @@
 # mculink-bench
 
 Throughput and wire-clock measurements comparing Verge with NXP's firmware on the same MCU-Link
-and target.
+and target. The [measurements page](https://escapement-project.github.io/verge/measurements/) shows
+the results.
 
 - `tools/throughput.py` measures SWD, JTAG and cJTAG throughput over a fixed set of cases: over SWD
   through its own CMSIS-DAP host (`tools/cmsis_dap.py`) and through probe-rs
@@ -40,9 +41,10 @@ firmware repository, including `tools/dap.py`, `tools/coverage.py` and `tools/fl
 
 ## Results
 
-The [measurements page](page/out/index.html) compares Verge build `df11e14`, with GCC and Clang,
-against NXP's firmware V3.174, its current release, and includes a J-Link Ultra reference. Each set
-has a note beside its result files, which says what was measured and under what conditions:
+The [measurements page](https://escapement-project.github.io/verge/measurements/) compares Verge
+build `df11e14`, with GCC and Clang, against NXP's firmware V3.174, its current release, and
+includes a J-Link Ultra reference. Each set has a note beside its result files, which says what was
+measured and under what conditions:
 
 | date | what | note |
 | --- | --- | --- |
