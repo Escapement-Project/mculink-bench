@@ -11,7 +11,8 @@ figures open the wire recordings they come from, through tickwave. The build che
 reference in a fragment against the recordings' sidecars, in a checkout of mculink-recordings
 (--recordings, beside this repository by default). A set whose sets.json entry names
 `wire_charts` shows those charts from the recordings, each point's recording and annotation checked
-the same way.
+the same way. --check also has tickwave (--tickwave) decode each cited recording and confirm every
+item cited.
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ import html as htmllib
 import json
 import pathlib
 import re
+import subprocess
 import sys
 import tomllib
 from html.parser import HTMLParser
@@ -31,30 +33,48 @@ sys.path.insert(0, str(PAGE))
 from extract import build_data
 
 # Where the published page finds the recordings and tickwave's elements. The recordings repository
-# serves <date>/<name>.tickwave, which carries its annotations. The references are checked against
-# its sidecar's files beside it, and that repository's check.py holds each recording to carry those
-# same files. tickwave's site serves a pinned version of tickwave.js, which loads its worker and
-# decoder from beside itself.
+# serves <date>/<name>.tickwave, which carries its sidecar. The references are checked against the
+# sidecar beside it, and that repository's check.py holds each recording to carry that same file.
+# tickwave's site serves a pinned version of tickwave.js, which loads its worker and decoder from
+# beside itself.
 RECORDINGS_URL = "https://escapement-project.github.io/mculink-recordings/"
-TICKWAVE_URL = "https://escapement-project.github.io/tickwave/v0.1.2/"
+TICKWAVE_URL = "https://escapement-project.github.io/tickwave/v0.2.0/"
 
 
-def sidecar_ids(recordings: pathlib.Path, date: str, name: str) -> set[str]:
-    """Every annotation id a page may cite in a recording: the hand-written file's own, and each
-    included generator file's, as <source>/<id>. Every file must name the same recording. The
-    full check, `tickwave annotations check`, runs where the recordings are."""
+# Each recording the page cites, by (date, name), with the decoded items it cites directly, for
+# --check.
+CITED: dict[tuple[str, str], set[str]] = {}
+
+
+def cites(recordings: pathlib.Path, date: str, name: str, ann: str) -> str | None:
+    """Why a page can't cite `ann` in a recording, or None. A citation names a hand-written
+    annotation, such as an alias, by its id, or a decoded item as <analysis>/<kind>/<anchor> of one
+    of the sidecar's [[decode]] analyses. Whether that item exists takes a decode: --check runs it."""
     toml = recordings / date / f"{name}.annotations.toml"
     if not toml.is_file():
         raise SystemExit(f"wire/{date}.html: no sidecar {toml}")
     side = tomllib.loads(toml.read_text())
-    ids = {a["id"] for a in side.get("annotation", [])}
-    for inc in side.get("include", []):
-        lines = (toml.parent / inc).read_text().splitlines()
-        head = json.loads(lines[0])
-        if head.get("recording_id") != side.get("recording_id"):
-            raise SystemExit(f"{inc}: recording_id differs from {toml.name}'s")
-        ids |= {f"{head['source']}/{json.loads(line)['id']}" for line in lines[1:] if line.strip()}
-    return ids
+    items = CITED.setdefault((date, name), set())
+    if "/" not in ann:
+        return None if ann in {a["id"] for a in side.get("annotation", [])} else f"{name} has no annotation {ann}"
+    analysis, *rest = ann.split("/")
+    if len(rest) != 2 or analysis not in {d["id"] for d in side.get("decode", [])}:
+        return f"{name} decodes no {ann}"
+    items.add(ann)
+    return None
+
+
+def decoded(recordings: pathlib.Path, tickwave: str) -> list[str]:
+    """tickwave's check of each cited recording: its sidecar, each alias's item and each item cited,
+    with a current decode record."""
+    problems = []
+    for (date, name), items in sorted(CITED.items()):
+        rec = recordings / date / name
+        run = subprocess.run([tickwave, "annotations", "check", f"{rec}.tickwave", f"{rec}.annotations.toml",
+                              "--decode", *[a for c in sorted(items) for a in ("--cite", c)]], capture_output=True, text=True)
+        if run.returncode:
+            problems.append(f"{date}/{name}: {(run.stdout + run.stderr).strip()}")
+    return problems
 
 
 class Fragment(HTMLParser):
@@ -104,8 +124,8 @@ def wire_fragment(date: str, view_ids: list[str], recordings: pathlib.Path, reco
     without one. A view takes only the recording: it carries its annotations.
 
     A part shows with its wire view. In it, a view names its recording, <tickwave-view id="v"
-    data-recording="NAME">, and a reference names a view of its own part and an annotation of that
-    recording, <tickwave-ref for="v" annotation="SOURCE/ID">."""
+    data-recording="NAME">, and a reference names a view of its own part and an annotation or a
+    decoded item of that recording, <tickwave-ref for="v" annotation="ID">."""
     path = PAGE / "wire" / f"{date}.html"
     if not path.is_file():
         return None
@@ -126,8 +146,8 @@ def wire_fragment(date: str, view_ids: list[str], recordings: pathlib.Path, reco
         for to, ann, line in refs:
             if to not in views:
                 problems.append(f"line {line}: reference to {ann} names view {to}, not in its part")
-            elif ann not in sidecar_ids(recordings, date, views[to]):
-                problems.append(f"line {line}: {views[to]} has no annotation {ann}")
+            elif why := cites(recordings, date, views[to], ann):
+                problems.append(f"line {line}: {why}")
     if problems:
         raise SystemExit(f"wire/{date}.html:\n  " + "\n  ".join(problems))
     base = f"{recordings_url}{date}/"
@@ -141,7 +161,7 @@ def wire_fragment(date: str, view_ids: list[str], recordings: pathlib.Path, reco
 def wire_charts(date: str, names: list[str], recordings: pathlib.Path, recordings_url: str) -> list[dict]:
     """The set's wire-clock charts in the recordings, each as its URL and the number of series it
     draws (the page reserves a readout line for each before the file arrives), each point's evidence
-    checked: its recording's sidecar has the annotation (tools/wire/wire_chart.py writes them)."""
+    checked as a reference is (tools/wire/wire_chart.py writes them)."""
     problems, urls = [], []
     for name in names:
         path = recordings / date / f"{name}.chart.json"
@@ -156,13 +176,12 @@ def wire_charts(date: str, names: list[str], recordings: pathlib.Path, recording
                 e = (point or {}).get("evidence")
                 if not e:
                     continue
-                # The sidecars, not the recordings: a build checks out only the small files, and
-                # the recordings repository checks its recordings against them.
                 rec = e["recording"].removesuffix(".tickwave")
                 if not (recordings / date / f"{rec}.annotations.toml").is_file():
                     problems.append(f"{name}: no sidecar for {e['recording']}")
-                elif e["annotation"] not in sidecar_ids(recordings, date, rec):
-                    problems.append(f"{name}: {rec} has no annotation {e['annotation']}")
+                    continue
+                if why := cites(recordings, date, rec, e["annotation"]):
+                    problems.append(f"{name}: {why}")
         urls.append({"src": f"{recordings_url}{date}/{name}.chart.json",
                      "series": sum(1 for series in chart.get("series", []) if not series.get("hidden"))})
     if problems:
@@ -176,6 +195,7 @@ def main() -> None:
     ap.add_argument("--check", action="store_true", help="compare out/index.html with a fresh build instead of writing it")
     ap.add_argument("--recordings", type=pathlib.Path, default=ROOT.parent / "mculink-recordings",
                     help="a checkout of mculink-recordings, for the wire fragments' references")
+    ap.add_argument("--tickwave", default="tickwave", help="tickwave's CLI, for --check's decode")
     ap.add_argument("--recordings-url", default=RECORDINGS_URL, help="for a local preview")
     ap.add_argument("--tickwave-url", default=TICKWAVE_URL, help="for a local preview")
     args = ap.parse_args()
@@ -241,6 +261,8 @@ def main() -> None:
             .replace("__ICON__", icon).replace("__TICKWAVE__", htmllib.escape(args.tickwave_url)).replace("__WIRE__", wire).replace("__DATA__", json.dumps(data, separators=(",", ":"))))
     output = PAGE / "out" / "index.html"
     if args.check:
+        if problems := decoded(args.recordings, args.tickwave):
+            raise SystemExit("the recordings don't hold what the page cites:\n  " + "\n  ".join(problems))
         # The page is what readers get: its copies of the site's files can be current while the
         # page still carries old ones, until it is rebuilt.
         if not output.is_file() or output.read_text() != html:
