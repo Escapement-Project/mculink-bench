@@ -16,7 +16,7 @@ jobs:
     env:
       # tickwave's commit for the version page/build.py's TICKWAVE_URL loads, whose command line
       # decodes what the page cites.
-      TICKWAVE_REV: 0928a8b7d499f55f1ccb18457f2af7a7fd751448
+      TICKWAVE_REV: 6d1ac19442a920352771258db11d0d12e69238ab
     steps:
       - uses: actions/checkout@v7
 
