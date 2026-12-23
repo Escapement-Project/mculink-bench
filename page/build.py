@@ -38,7 +38,7 @@ from extract import build_data
 # tickwave's site serves a pinned version of tickwave.js, which loads its worker and decoder from
 # beside itself.
 RECORDINGS_URL = "https://escapement-project.github.io/mculink-recordings/"
-TICKWAVE_URL = "https://escapement-project.github.io/tickwave/v0.2.0/"
+TICKWAVE_URL = "https://escapement-project.github.io/tickwave/v0.3.0/"
 
 
 # Each recording the page cites, by (date, name), with the decoded items it cites directly, for
