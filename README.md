@@ -15,12 +15,13 @@ clock where its data comes back right:
 | | Verge, at 50 MHz | NXP's V3.174, at 20 MHz | |
 | --- | --- | --- | --- |
 | Writes | 2,176 KiB/s | 667 KiB/s | 3.3 times as fast |
-| Reads | 2,021 KiB/s | 657 KiB/s | 3.1 times as fast |
+| Reads | 2,021 KiB/s | 656 KiB/s | 3.1 times as fast |
 
 These are 4 KiB blocks to an MSPM0L1306, through our build of [probe-rs](https://probe.rs), which
 sends the probe its next request before the last one is answered. At slower clocks the two are
-closer: 1.4 to 1.5 times at 10 MHz, and nearly level at 1 MHz. The [note on these
-runs](results/throughput/2026-11-04.md) has every figure, and JTAG and cJTAG too.
+closer: 1.4 to 1.5 times at 10 MHz, and nearly level at 1 MHz. We ran each firmware twice, and these
+are the middle of the two. The [note on these runs](results/throughput/2026-11-04.md) has both, the
+other clocks, and JTAG and cJTAG.
 
 ## Measure your own probe
 
