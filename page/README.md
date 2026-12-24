@@ -80,7 +80,8 @@ are compared through the same probe-rs revision and workload. A probe's own best
 only with another probe's best host, such as our CMSIS-DAP host against SEGGER's DLL. probe-rs on
 one probe against a vendor's own host on another says more about the hosts than the probes.
 
-The headline shows our peak 4 KiB probe-rs write throughput on the wire shown, in a window of lume.
+The headline shows our peak 4 KiB probe-rs write throughput on the wire shown, in a window of lume. It
+is the GCC build's, which is the one released.
 After it, a sentence gives that peak as a multiple of the peak of NXP's own firmware, and names
 that firmware "stock", the charts' name for it. Stock counts only up to the fastest clock it reads
 right at: faster, it misreads, reporting errors or returning wrong data. The comparison names that

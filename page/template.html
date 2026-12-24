@@ -458,6 +458,8 @@ function peakWrite(list) {
   }
   return peak;
 }
+// Verge as it is released, the GCC build, where the set has it.
+const released = (list) => { const gcc = list.filter((s) => s.style === "gcc"); return gcc.length ? gcc : list; };
 const prClocksOf = (list) => [...new Set(list.flatMap((s) => (s.probe_rs || []).filter((p) => (p.arm === "read32" && p.bytes === 4096) || p.arm === "failed").map((p) => p.khz)))].sort((a, b) => a - b);
 // The clock up to which a series read right: its checked clocks, walked up from the slowest to the
 // last before one where any round of any run came back wrong; null if the slowest did. A clock some
@@ -597,7 +599,7 @@ function renderTop() {
   $("target-state").textContent = D.context || "";
 
   const ours = oursShown().length ? oursShown() : V.series.filter((s) => s.role === "ours" && !s.condition);
-  const peak = peakWrite(ours);
+  const peak = peakWrite(released(ours));
   // Stock at the fastest clock it reads right at: its fastest figure can come from wrong data.
   const stockUpTo = stock && rightUpTo(stock);
   const stockPeak = stockUpTo != null && peakWrite([stock]);
@@ -607,7 +609,7 @@ function renderTop() {
   if (peak) {
     $("headline-value").innerHTML = `${fmt(peak.kib)}<small>KiB/s</small>`;
     // A non-breaking hyphen: the label must not wrap inside "probe-rs".
-    $("headline-claim").textContent = `This is Verge's fastest 4 KiB write over ${V.title} through probe‑rs: the ${short(peak.s)} build, at ${peak.khz / 1000} MHz.`;
+    $("headline-claim").textContent = `This is Verge's fastest 4 KiB write over ${V.title} through probe‑rs, at ${peak.khz / 1000} MHz. It's the ${short(peak.s)} build${peak.s.style === "gcc" ? ", the one we release" : ""}.`;
     if (ratio != null) {
     const there = PR(stock, "write32", 4096, stockUpTo) ? "it wrote slower"
       : PR_FAILED(stock, stockUpTo) ? "its write did not complete" : "this set did not measure it";
@@ -864,13 +866,14 @@ function renderWire() {
 
 function renderNotes() {
   const ours = V.series.filter((s) => s.role === "ours" && !s.condition);
-  const peak = peakWrite(ours);
+  const peak = peakWrite(released(ours));
   const notes = [];
   const gcc = ours.find((s) => s.style === "gcc"), clang = ours.find((s) => s.style === "clang");
   if (peak && gcc && clang) {
     const same = gcc.build === clang.build ? "Both are built from the same commit." : `The builds are ${gcc.build} and ${clang.build}.`;
     notes.push(["mark-clang", "Compiler builds", `At ${peak.khz / 1000} MHz, GCC writes ${fmt(PR(gcc, "write32", 4096, peak.khz)?.kib, 1)} KiB/s and Clang ${fmt(PR(clang, "write32", 4096, peak.khz)?.kib, 1)} KiB/s. ${same}`]);
   }
+  if (V.meta.probe_rs) notes.push(["", "The probe-rs we used", "It's our own build. It keeps several requests on their way to the probe at once, which probe-rs 0.32.0 doesn't, so that release moves data more slowly."]);
   const top = (list, arm) => {
     const k = list.flatMap((s) => (s.probe_rs || []).filter((p) => complete(p) && p.arm === arm && p.bytes === 4096).map((p) => p.khz));
     return k.length ? `${Math.max(...k) / 1000} MHz` : "–";
