@@ -28,6 +28,8 @@ comparison. Record any change of its version separately.
 
 ## The tools' options
 
+`throughput.py run` builds `tools/swd-throughput/` itself. `--no-probe-rs` leaves that half out.
+
 In `throughput.py run` and `wireclock.py run`, `--image` flashes Verge, or NXP's firmware as an
 S-record, through `verge` before measuring. Put `verge` on the PATH or select it with `--verge`.
 `wireclock.py model` also needs the firmware source: `--firmware` names a checkout of mculink-verge,
